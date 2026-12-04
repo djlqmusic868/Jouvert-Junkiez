@@ -84,6 +84,10 @@
                 
                 <!-- Mobile Global Actions -->
                 <div class="flex sm:hidden items-center space-x-2">
+                    <button onclick="openSyncModal()" id="mobileSyncBtn" class="w-10 h-10 flex items-center justify-center rounded-xl bg-gray-100 text-jjText border border-jjBorder active:scale-95 transition relative" title="Google Sheets Sync">
+                        <i class="fa-solid fa-cloud"></i>
+                        <span id="mobileSyncDot" class="hidden w-2.5 h-2.5 rounded-full bg-green-500 absolute top-1.5 right-1.5 border border-white"></span>
+                    </button>
                     <button onclick="triggerImport()" class="w-10 h-10 flex items-center justify-center rounded-xl bg-gray-100 text-jjText border border-jjBorder active:scale-95 transition" title="Import Backup">
                         <i class="fa-solid fa-file-import"></i>
                     </button>
@@ -98,6 +102,10 @@
 
             <!-- Global Actions (Desktop) -->
             <div class="hidden sm:flex items-center space-x-3">
+                <button onclick="openSyncModal()" id="desktopSyncBtn" class="px-4 py-2.5 rounded-xl text-sm font-bold bg-gray-100 hover:bg-gray-200 text-jjText border border-jjBorder transition flex items-center space-x-2">
+                    <i id="syncStatusIcon" class="fa-solid fa-cloud text-gray-400"></i>
+                    <span id="syncStatusLabel">Cloud Sync</span>
+                </button>
                 <div class="flex bg-gray-100 p-1 rounded-xl border border-jjBorder">
                     <button onclick="triggerImport()" class="px-4 py-2 rounded-lg text-sm font-bold text-gray-700 hover:bg-white hover:shadow-sm transition flex items-center space-x-2">
                         <i class="fa-solid fa-file-import"></i> <span>Import</span>
@@ -448,6 +456,42 @@
         <!-- Injected via JS during print -->
     </div>
 
+    <!-- MODAL: GOOGLE SHEETS SYNC SETTINGS -->
+    <div id="syncModal" class="fixed inset-0 bg-gray-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden opacity-0 transition-opacity duration-300 no-print">
+        <div class="bg-white rounded-3xl w-full max-w-md shadow-2xl overflow-hidden flex flex-col transform scale-95 transition-transform duration-300" id="syncModalContent">
+            <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-gray-50">
+                <h3 class="text-base font-bold text-jjText flex items-center">
+                    <i class="fa-brands fa-google-drive text-jjTeal mr-2"></i> Google Sheets Sync
+                </h3>
+                <button type="button" onclick="closeSyncModal()" class="text-gray-400 hover:text-gray-600 bg-white p-2 rounded-full border border-gray-200 shadow-sm"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="p-6 space-y-4">
+                <p class="text-xs text-jjMuted leading-relaxed">
+                    Connect your Google Apps Script Web App URL below so registrations, payments, and inventory automatically sync across your phone and computer.
+                </p>
+                <div>
+                    <label class="block text-[11px] font-bold uppercase text-jjMuted mb-1.5">Google Web App URL</label>
+                    <input type="url" id="googleSheetUrlInput" placeholder="https://script.google.com/macros/s/.../exec" class="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-jjTeal">
+                </div>
+                <div class="bg-gray-50 p-3 rounded-xl border border-gray-200 flex items-center justify-between text-xs">
+                    <span class="font-semibold text-gray-600">Last Synced:</span>
+                    <span id="lastSyncedText" class="font-mono font-bold text-jjText">Never</span>
+                </div>
+                <div class="flex flex-col sm:flex-row gap-2 pt-2">
+                    <button type="button" onclick="pullFromGoogleSheets(true)" class="flex-1 bg-gray-100 hover:bg-gray-200 text-jjText border border-gray-200 py-3 rounded-xl text-xs font-bold transition flex items-center justify-center space-x-1.5">
+                        <i class="fa-solid fa-cloud-arrow-down"></i> <span>Pull Latest</span>
+                    </button>
+                    <button type="button" onclick="saveGoogleSheetConfig()" class="flex-1 bg-jjTeal hover:bg-jjTealHover text-white py-3 rounded-xl text-xs font-bold shadow-md transition flex items-center justify-center space-x-1.5">
+                        <i class="fa-solid fa-rotate"></i> <span>Save &amp; Sync Now</span>
+                    </button>
+                </div>
+                <button type="button" onclick="disconnectGoogleSheets()" id="btnDisconnectSync" class="hidden w-full text-center text-xs text-red-500 hover:underline font-semibold pt-1">
+                    Disconnect Google Sheets Sync
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- TOAST NOTIFICATION -->
     <div id="toast" class="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:bottom-6 z-[60] transform translate-y-32 opacity-0 transition-all duration-300 bg-jjText text-white rounded-2xl p-4 shadow-2xl flex items-center space-x-3 sm:w-80 border border-gray-800 pointer-events-none no-print">
         <div id="toastIcon" class="w-8 h-8 rounded-full bg-teal-500/20 text-teal-400 flex items-center justify-center font-bold flex-shrink-0">
@@ -512,6 +556,7 @@
             renderRevellers();
             renderInventory();
             renderActivityLog();
+            scheduleCloudPush();
         }
 
         function switchTab(tabId) {
@@ -619,6 +664,7 @@
 
             localStorage.setItem('jj_inventory', JSON.stringify(inventory));
             renderDashboard();
+            scheduleCloudPush();
         }
 
         function saveInventoryManual() {
@@ -627,6 +673,7 @@
             renderActivityLog();
             renderInventory();
             renderDashboard();
+            scheduleCloudPush();
             showToast("Inventory Saved", "All total stock figures have been updated and saved.");
         }
 
@@ -1128,6 +1175,17 @@
 
             const modalWrapper = document.getElementById('invoiceModalWrapper');
             const content = document.getElementById('invoiceModalContent');
+            modalWrapper.classList.remove('hidden');
+            setTimeout(() => {
+                modalWrapper.classList.remove('opacity-0');
+                content.classList.remove('scale-95');
+                content.classList.add('scale-100');
+            }, 10);
+        }
+
+        function closeInvoiceModal() {
+            const modalWrapper = document.getElementById('invoiceModalWrapper');
+            const content = document.getElementById('invoiceModalContent');
             modalWrapper.classList.add('opacity-0');
             content.classList.remove('scale-100');
             content.classList.add('scale-95');
@@ -1392,6 +1450,182 @@
             showToast("Package Collected!", `${r.name}'s ${r.packageName} (${r.size}) checked out.`);
         }
 
+        // --- GOOGLE SHEETS TWO-WAY CLOUD SYNC ---
+        let googleSheetUrl = localStorage.getItem('jj_gsheet_url') || '';
+        let lastSyncedAt = localStorage.getItem('jj_gsheet_last_sync') || 'Never';
+        let syncPushTimeout = null;
+        let isSyncing = false;
+
+        function updateSyncUI(status = 'idle') {
+            const icon = document.getElementById('syncStatusIcon');
+            const label = document.getElementById('syncStatusLabel');
+            const mobileDot = document.getElementById('mobileSyncDot');
+            const lastText = document.getElementById('lastSyncedText');
+            const disconnectBtn = document.getElementById('btnDisconnectSync');
+
+            if (lastText) lastText.innerText = lastSyncedAt;
+
+            if (!googleSheetUrl) {
+                if (icon) icon.className = 'fa-solid fa-cloud text-gray-400';
+                if (label) label.innerText = 'Cloud Sync';
+                if (mobileDot) mobileDot.classList.add('hidden');
+                if (disconnectBtn) disconnectBtn.classList.add('hidden');
+                return;
+            }
+
+            if (disconnectBtn) disconnectBtn.classList.remove('hidden');
+            if (mobileDot) mobileDot.classList.remove('hidden');
+
+            if (status === 'syncing') {
+                if (icon) icon.className = 'fa-solid fa-rotate fa-spin text-jjTeal';
+                if (label) label.innerText = 'Syncing...';
+                if (mobileDot) mobileDot.className = 'w-2.5 h-2.5 rounded-full bg-yellow-400 animate-ping absolute top-1.5 right-1.5 border border-white';
+            } else if (status === 'error') {
+                if (icon) icon.className = 'fa-solid fa-cloud-exclamation text-red-500';
+                if (label) label.innerText = 'Sync Error';
+                if (mobileDot) mobileDot.className = 'w-2.5 h-2.5 rounded-full bg-red-500 absolute top-1.5 right-1.5 border border-white';
+            } else {
+                if (icon) icon.className = 'fa-solid fa-cloud-check text-green-600';
+                if (label) label.innerText = 'Synced';
+                if (mobileDot) mobileDot.className = 'w-2.5 h-2.5 rounded-full bg-green-500 absolute top-1.5 right-1.5 border border-white';
+            }
+        }
+
+        function openSyncModal() {
+            const modal = document.getElementById('syncModal');
+            const content = document.getElementById('syncModalContent');
+            document.getElementById('googleSheetUrlInput').value = googleSheetUrl;
+            updateSyncUI();
+
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                modal.classList.remove('opacity-0');
+                content.classList.remove('scale-95');
+                content.classList.add('scale-100');
+            }, 10);
+        }
+
+        function closeSyncModal() {
+            const modal = document.getElementById('syncModal');
+            const content = document.getElementById('syncModalContent');
+            modal.classList.add('opacity-0');
+            content.classList.remove('scale-100');
+            content.classList.add('scale-95');
+            setTimeout(() => { modal.classList.add('hidden'); }, 300);
+        }
+
+        function saveGoogleSheetConfig() {
+            const url = document.getElementById('googleSheetUrlInput').value.trim();
+            if (!url || !url.startsWith('https://script.google.com/')) {
+                showToast("Invalid URL", "Please paste a valid Google Apps Script Web App URL.", true);
+                return;
+            }
+            googleSheetUrl = url;
+            localStorage.setItem('jj_gsheet_url', googleSheetUrl);
+            closeSyncModal();
+            pushToGoogleSheets(true);
+        }
+
+        function disconnectGoogleSheets() {
+            googleSheetUrl = '';
+            localStorage.removeItem('jj_gsheet_url');
+            updateSyncUI();
+            closeSyncModal();
+            showToast("Disconnected", "Google Sheets sync has been turned off.");
+        }
+
+        function scheduleCloudPush() {
+            if (!googleSheetUrl) return;
+            clearTimeout(syncPushTimeout);
+            syncPushTimeout = setTimeout(() => {
+                pushToGoogleSheets(false);
+            }, 800);
+        }
+
+        async function pushToGoogleSheets(showNotification = false) {
+            if (!googleSheetUrl) return;
+            isSyncing = true;
+            updateSyncUI('syncing');
+
+            const payload = {
+                updatedAt: new Date().toISOString(),
+                revellers: revellers,
+                inventory: inventory,
+                activityLog: activityLog
+            };
+
+            try {
+                await fetch(googleSheetUrl, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify(payload)
+                });
+
+                lastSyncedAt = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                localStorage.setItem('jj_gsheet_last_sync', lastSyncedAt);
+                updateSyncUI('ok');
+                if (showNotification) showToast("Synced to Google Sheets", "Your phone and computer data is now up to date.");
+            } catch (err) {
+                updateSyncUI('error');
+                if (showNotification) showToast("Sync Error", "Could not connect to Google Sheets. Check your URL.", true);
+            } finally {
+                isSyncing = false;
+            }
+        }
+
+        async function pullFromGoogleSheets(showNotification = false) {
+            if (!googleSheetUrl || isSyncing) return;
+            isSyncing = true;
+            updateSyncUI('syncing');
+
+            try {
+                const res = await fetch(`${googleSheetUrl}?t=${Date.now()}`);
+                const json = await res.json();
+
+                if (json && json.status === 'ok' && json.data) {
+                    const cloud = json.data;
+                    if (Array.isArray(cloud.revellers)) {
+                        revellers = cloud.revellers;
+                        localStorage.setItem('jj_revellers_clean', JSON.stringify(revellers));
+                    }
+                    if (cloud.inventory && typeof cloud.inventory === 'object') {
+                        inventory = { ...defaultInventory, ...cloud.inventory };
+                        localStorage.setItem('jj_inventory', JSON.stringify(inventory));
+                    }
+                    if (Array.isArray(cloud.activityLog)) {
+                        activityLog = cloud.activityLog;
+                        localStorage.setItem('jj_activity_log', JSON.stringify(activityLog));
+                    }
+
+                    renderDashboard();
+                    renderRevellers();
+                    renderInventory();
+                    renderActivityLog();
+
+                    lastSyncedAt = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                    localStorage.setItem('jj_gsheet_last_sync', lastSyncedAt);
+                    updateSyncUI('ok');
+                    if (showNotification) showToast("Pulled from Cloud", "Latest data loaded from Google Sheets.");
+                } else {
+                    updateSyncUI('ok');
+                }
+            } catch (err) {
+                updateSyncUI('error');
+                if (showNotification) showToast("Pull Error", "Could not fetch updates from Google Sheets.", true);
+            } finally {
+                isSyncing = false;
+            }
+        }
+
+        // Auto-pull latest updates when switching back to the app tab or every 20 seconds
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden && googleSheetUrl) pullFromGoogleSheets(false);
+        });
+        setInterval(() => {
+            if (!document.hidden && googleSheetUrl) pullFromGoogleSheets(false);
+        }, 20000);
+
         // --- INITIALIZATION ---
         window.onload = function() {
             populatePackageDropdowns();
@@ -1399,6 +1633,10 @@
             renderRevellers();
             renderInventory();
             renderActivityLog();
+            updateSyncUI();
+            if (googleSheetUrl) {
+                pullFromGoogleSheets(false);
+            }
         };
     </script>
 </body>
