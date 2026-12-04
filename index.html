@@ -1648,57 +1648,12 @@
             } catch (err) {
                 clearTimeout(timeoutId);
                 console.warn("Pull sync error:", err);
-                // Only show red error state if user manually clicked Pull or if it fails repeatedly
                 if (showNotification) {
                     updateSyncUI('error');
-                    showToast("Pull Error", "Check that Apps Script access is set to 'Anyone' and re-deploy.", true);
+                    showToast("Pull Error", "Ensure Apps Script 'Who has access' is set to 'Anyone' & re-deployed as a New Version.", true);
                 } else {
                     updateSyncUI('ok');
                 }
-            } finally {
-                isSyncing = false;
-            }
-        }
-
-        async function pullFromGoogleSheets(showNotification = false) {
-            if (!googleSheetUrl || isSyncing) return;
-            isSyncing = true;
-            updateSyncUI('syncing');
-
-            try {
-                const res = await fetch(`${googleSheetUrl}?t=${Date.now()}`);
-                const json = await res.json();
-
-                if (json && json.status === 'ok' && json.data) {
-                    const cloud = json.data;
-                    if (Array.isArray(cloud.revellers)) {
-                        revellers = cloud.revellers;
-                        localStorage.setItem('jj_revellers_clean', JSON.stringify(revellers));
-                    }
-                    if (cloud.inventory && typeof cloud.inventory === 'object') {
-                        inventory = { ...defaultInventory, ...cloud.inventory };
-                        localStorage.setItem('jj_inventory', JSON.stringify(inventory));
-                    }
-                    if (Array.isArray(cloud.activityLog)) {
-                        activityLog = cloud.activityLog;
-                        localStorage.setItem('jj_activity_log', JSON.stringify(activityLog));
-                    }
-
-                    renderDashboard();
-                    renderRevellers();
-                    renderInventory();
-                    renderActivityLog();
-
-                    lastSyncedAt = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-                    localStorage.setItem('jj_gsheet_last_sync', lastSyncedAt);
-                    updateSyncUI('ok');
-                    if (showNotification) showToast("Pulled from Cloud", "Latest data loaded from Google Sheets.");
-                } else {
-                    updateSyncUI('ok');
-                }
-            } catch (err) {
-                updateSyncUI('error');
-                if (showNotification) showToast("Pull Error", "Could not fetch updates from Google Sheets.", true);
             } finally {
                 isSyncing = false;
             }
