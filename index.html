@@ -7,6 +7,9 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <!-- QR Code Generator & Camera Scanner Libraries -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
     <script>
         tailwind.config = {
             theme: {
@@ -75,7 +78,7 @@
                     </div>
                     <div>
                         <h1 class="text-lg font-black uppercase tracking-wider text-jjText">Jouvert Junkiez</h1>
-                        <p class="text-[10px] sm:text-xs text-jjMuted font-bold uppercase tracking-wide">Management System</p>
+                        <p class="text-[10px] sm:text-xs text-jjMuted font-bold uppercase tracking-wide">Tamboo Bamboo 2027 • Management</p>
                     </div>
                 </div>
                 
@@ -121,6 +124,9 @@
                 </button>
                 <button onclick="switchTab('inventory')" id="nav-inventory" class="snap-start whitespace-nowrap px-4 py-2 rounded-lg text-sm font-bold transition bg-white text-jjMuted hover:text-jjText hover:bg-gray-50 border border-transparent hover:border-gray-200 flex items-center space-x-2">
                     <i class="fa-solid fa-boxes-stacked"></i> <span>Inventory</span>
+                </button>
+                <button onclick="switchTab('scanner')" id="nav-scanner" class="snap-start whitespace-nowrap px-4 py-2 rounded-lg text-sm font-bold transition bg-white text-jjMuted hover:text-jjText hover:bg-gray-50 border border-transparent hover:border-gray-200 flex items-center space-x-2">
+                    <i class="fa-solid fa-qrcode"></i> <span>QR Check-In</span>
                 </button>
             </nav>
         </div>
@@ -208,9 +214,14 @@
                             <!-- Populated by JS -->
                         </select>
                     </div>
-                    <button onclick="exportRevellersCSV()" class="w-full sm:w-auto bg-gray-100 hover:bg-gray-200 text-jjText px-4 py-3 rounded-xl text-sm font-bold border border-jjBorder transition flex items-center justify-center space-x-2 shrink-0">
-                        <i class="fa-solid fa-file-csv"></i> <span>Export CSV</span>
-                    </button>
+                    <div class="flex items-center gap-2 w-full sm:w-auto">
+                        <button onclick="exportRevellersCSV()" class="flex-1 sm:flex-none bg-gray-100 hover:bg-gray-200 text-jjText px-4 py-3 rounded-xl text-sm font-bold border border-jjBorder transition flex items-center justify-center space-x-2 shrink-0">
+                            <i class="fa-solid fa-file-csv"></i> <span>Export CSV</span>
+                        </button>
+                        <button onclick="clearAllRevellers()" class="flex-1 sm:flex-none bg-red-50 hover:bg-red-100 text-red-600 px-4 py-3 rounded-xl text-sm font-bold border border-red-200 transition flex items-center justify-center space-x-2 shrink-0" title="Reset all revellers to 0">
+                            <i class="fa-solid fa-trash-can"></i> <span>Clear All</span>
+                        </button>
+                    </div>
                 </div>
 
                 <!-- Bulk Actions Toolbar (Appears when items are selected) -->
@@ -255,6 +266,9 @@
                         <p class="text-xs text-jjMuted mt-1">Set total starting stock. Remaining stock calculates automatically from sales.</p>
                     </div>
                     <div class="flex items-center space-x-2">
+                        <button onclick="saveInventoryManual()" class="flex-1 sm:flex-none bg-jjTeal hover:bg-jjTealHover text-white px-4 py-2.5 rounded-xl text-sm font-bold shadow-sm transition flex items-center justify-center space-x-2">
+                            <i class="fa-solid fa-floppy-disk"></i> <span>Save Changes</span>
+                        </button>
                         <button onclick="printInventory()" class="flex-1 sm:flex-none bg-gray-100 hover:bg-gray-200 text-jjText px-4 py-2.5 rounded-xl text-sm font-bold border border-jjBorder transition flex items-center justify-center space-x-2">
                             <i class="fa-solid fa-print"></i> <span>Print</span>
                         </button>
@@ -266,6 +280,41 @@
 
                 <div id="inventoryGrid" class="grid grid-cols-1 lg:grid-cols-2 gap-6">
                     <!-- Populated by JS -->
+                </div>
+            </div>
+        </section>
+
+        <section id="tab-scanner" class="hidden space-y-6">
+            <div class="bg-white rounded-2xl shadow-sm border border-jjBorder p-5 sm:p-6 max-w-2xl mx-auto">
+                <div class="border-b border-gray-100 pb-4 mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-lg font-black text-jjText flex items-center"><i class="fa-solid fa-qrcode text-jjTeal mr-2"></i> QR Package Check-In</h2>
+                        <p class="text-xs text-jjMuted mt-1">Scan a reveller's invoice QR code or enter their ID to verify &amp; mark collected.</p>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <button id="btnStartScan" onclick="startQrScanner()" class="bg-jjTeal hover:bg-jjTealHover text-white px-4 py-2.5 rounded-xl text-sm font-bold shadow-sm transition flex items-center space-x-2">
+                            <i class="fa-solid fa-camera"></i> <span>Start Camera</span>
+                        </button>
+                        <button id="btnStopScan" onclick="stopQrScanner()" class="hidden bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 px-4 py-2.5 rounded-xl text-sm font-bold transition flex items-center space-x-2">
+                            <i class="fa-solid fa-stop"></i> <span>Stop</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Live Camera Viewport -->
+                <div id="qrReaderWrapper" class="hidden mb-5 overflow-hidden rounded-2xl border-2 border-jjTeal bg-black">
+                    <div id="qr-reader" class="w-full"></div>
+                </div>
+
+                <!-- Manual / USB Barcode Scanner Lookup -->
+                <form onsubmit="handleManualQrLookup(event)" class="flex gap-2 mb-5">
+                    <input type="text" id="manualQrInput" placeholder="Enter or scan Reveller ID (e.g. REV-17...)" class="flex-1 bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-jjTeal">
+                    <button type="submit" class="bg-jjText hover:bg-black text-white px-5 py-3 rounded-xl text-sm font-bold transition">Lookup</button>
+                </form>
+
+                <!-- Scanned Reveller Result Card -->
+                <div id="scannedRevellerResult" class="hidden">
+                    <!-- Populated dynamically when a QR code is scanned or looked up -->
                 </div>
             </div>
         </section>
@@ -361,7 +410,7 @@
                 <div class="text-center border-b border-gray-200 pb-4">
                     <div class="w-12 h-12 bg-jjText text-white rounded-full flex items-center justify-center mx-auto mb-2 text-xl shadow-md"><i class="fa-solid fa-masks-theater"></i></div>
                     <h2 class="text-lg font-black uppercase text-gray-900 tracking-widest">Jouvert Junkiez</h2>
-                    <p class="text-[10px] font-bold text-gray-500 uppercase tracking-widest mt-1">Official Invoice & Receipt</p>
+                    <p class="text-[10px] font-bold text-gray-500 uppercase tracking-widest mt-1">Tamboo Bamboo 2027 • Official Invoice</p>
                 </div>
                 <div class="space-y-2 text-sm text-gray-800 pb-4 border-b border-gray-200 border-dashed">
                     <div class="flex justify-between"><span class="text-gray-500">Invoice No:</span> <span id="invId" class="font-mono font-bold"></span></div>
@@ -377,9 +426,13 @@
                     <div class="flex justify-between items-center"><span class="text-gray-500">Total Amount:</span> <span id="invPrice" class="font-black text-lg"></span></div>
                     <div class="flex justify-between"><span class="text-gray-500">Status:</span> <span id="invPayment" class="font-bold uppercase"></span></div>
                 </div>
-                <div class="text-center pt-2">
+                <div class="flex flex-col items-center justify-center pt-2 pb-1">
+                    <div id="invQrCode" class="p-2.5 bg-white border border-gray-200 rounded-2xl shadow-sm"></div>
+                    <span id="invQrLabel" class="font-mono text-[10px] font-bold text-gray-500 mt-1.5 tracking-wider"></span>
+                </div>
+                <div class="text-center pt-1">
                     <p class="text-[10px] text-gray-400 font-bold uppercase mb-1">Thank you for your purchase!</p>
-                    <p class="text-[9px] text-gray-400">Present this invoice at Mas Camp for package collection.</p>
+                    <p class="text-[9px] text-gray-400">Scan this QR code at Mas Camp for instant pickup.</p>
                 </div>
             </div>
 
@@ -407,127 +460,112 @@
     </div>
 
     <script>
-        // --- DATA STATE ---
+        // --- DATA STATE (Updated for 2027 Tamboo Bamboo Flyers) ---
         const packages = [
-            { id: 'pkg-m-tee', name: 'Male T-Shirt Package', price: 400, sizes: ['S', 'M', 'L', 'XL', 'XXL', '3XL'] },
-            { id: 'pkg-f-tee', name: 'Female T-Shirt Package', price: 400, sizes: ['XS', 'S', 'M', 'L', 'XL', 'XXL'] },
-            { id: 'pkg-f-strap', name: 'Female Strap Top Package', price: 450, sizes: ['XS', 'S', 'M', 'L', 'XL'] },
-            { id: 'pkg-f-mono', name: 'Female Monokini Package', price: 550, sizes: ['XS', 'S', 'M', 'L'] }
+            { id: 'pkg-monokini-a', name: 'Monokini (Style A) Package', price: 550, sizes: ['XS', 'S', 'M', 'L', 'XL'] },
+            { id: 'pkg-monokini-b', name: 'Monokini (Style B) Package', price: 550, sizes: ['XS', 'S', 'M', 'L', 'XL'] },
+            { id: 'pkg-crop-top', name: 'Crop Top Package', price: 550, sizes: ['XS', 'S', 'M', 'L', 'XL'] },
+            { id: 'pkg-romper', name: 'Romper Package', price: 550, sizes: ['XS', 'S', 'M', 'L', 'XL'] },
+            { id: 'pkg-m-vest', name: 'Male Sleeveless Vest Package', price: 400, sizes: ['S', 'M', 'L', 'XL', 'XXL', '3XL'] },
+            { id: 'pkg-f-strap', name: 'Female Strap Top Package', price: 400, sizes: ['One Size Fits All'] },
+            { id: 'pkg-mf-tee', name: 'Male or Female T-Shirt Package', price: 400, sizes: ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL'] }
         ];
 
-        let inventory = JSON.parse(localStorage.getItem('jj_inventory')) || {
-            'pkg-m-tee': { 'S': 50, 'M': 100, 'L': 100, 'XL': 80, 'XXL': 40, '3XL': 20 },
-            'pkg-f-tee': { 'XS': 40, 'M': 100, 'L': 100, 'XL': 60, 'XXL': 30, 'S': 80 },
-            'pkg-f-strap': { 'XS': 50, 'S': 80, 'M': 100, 'L': 50, 'XL': 30 },
-            'pkg-f-mono': { 'XS': 30, 'S': 60, 'M': 60, 'L': 30 }
+        const defaultInventory = {
+            'pkg-monokini-a': { 'XS': 25, 'S': 50, 'M': 50, 'L': 30, 'XL': 15 },
+            'pkg-monokini-b': { 'XS': 25, 'S': 50, 'M': 50, 'L': 30, 'XL': 15 },
+            'pkg-crop-top': { 'XS': 30, 'S': 60, 'M': 60, 'L': 40, 'XL': 20 },
+            'pkg-romper': { 'XS': 30, 'S': 60, 'M': 60, 'L': 40, 'XL': 20 },
+            'pkg-m-vest': { 'S': 40, 'M': 80, 'L': 80, 'XL': 60, 'XXL': 30, '3XL': 15 },
+            'pkg-f-strap': { 'One Size Fits All': 275 },
+            'pkg-mf-tee': { 'XS': 50, 'S': 100, 'M': 120, 'L': 100, 'XL': 70, 'XXL': 40, '3XL': 20 }
         };
 
-        const initial100Revellers = [
-            { id: 'REV-1001', name: 'Marcus Garvey', phone: '868-321-4567', email: 'marcus@carnival.tt', packageId: 'pkg-m-tee', packageName: 'Male T-Shirt Package', size: 'L', price: 400, paymentStatus: 'Paid', collectionStatus: 'Collected', timestamp: new Date(Date.now() - 86400000 * 5).toISOString() },
-            { id: 'REV-1002', name: 'Aaliyah Mohammed', phone: '868-789-1234', email: 'aaliyah@trini.com', packageId: 'pkg-f-mono', packageName: 'Female Monokini Package', size: 'S', price: 550, paymentStatus: 'Paid', collectionStatus: 'Pending', timestamp: new Date(Date.now() - 86400000 * 4).toISOString() },
-            { id: 'REV-1003', name: 'Kevon Richardson', phone: '868-456-7890', email: 'kevon@gmail.com', packageId: 'pkg-f-strap', packageName: 'Female Strap Top Package', size: 'M', price: 450, paymentStatus: 'Unpaid', collectionStatus: 'Pending', timestamp: new Date(Date.now() - 86400000 * 3).toISOString() },
-            { id: 'REV-1004', name: 'Tricia Maharaj', phone: '868-687-9911', email: 'tricia.m@yahoo.com', packageId: 'pkg-f-tee', packageName: 'Female T-Shirt Package', size: 'M', price: 400, paymentStatus: 'Paid', collectionStatus: 'Collected', timestamp: new Date(Date.now() - 86400000 * 3).toISOString() },
-            { id: 'REV-1005', name: 'Javier Rodriguez', phone: '868-490-2233', email: 'javier@cider.tt', packageId: 'pkg-m-tee', packageName: 'Male T-Shirt Package', size: 'XL', price: 400, paymentStatus: 'Paid', collectionStatus: 'Pending', timestamp: new Date(Date.now() - 86400000 * 2).toISOString() },
-            { id: 'REV-1006', name: 'Shanice Pierre', phone: '868-712-5588', email: 'shanice@gmail.com', packageId: 'pkg-f-strap', packageName: 'Female Strap Top Package', size: 'S', price: 450, paymentStatus: 'Paid', collectionStatus: 'Collected', timestamp: new Date(Date.now() - 86400000 * 2).toISOString() },
-            { id: 'REV-1007', name: 'Devon Seepersad', phone: '868-299-1100', email: 'devon@gmail.com', packageId: 'pkg-m-tee', packageName: 'Male T-Shirt Package', size: 'M', price: 400, paymentStatus: 'Paid', collectionStatus: 'Pending', timestamp: new Date(Date.now() - 86400000 * 1).toISOString() },
-            { id: 'REV-1008', name: 'Krystal Gomez', phone: '868-388-4422', email: 'krystal@yahoo.com', packageId: 'pkg-f-tee', packageName: 'Female T-Shirt Package', size: 'S', price: 400, paymentStatus: 'Unpaid', collectionStatus: 'Pending', timestamp: new Date(Date.now() - 43200000).toISOString() },
-            { id: 'REV-1009', name: 'Akili Campbell', phone: '868-745-9933', email: 'akili@trinbago.com', packageId: 'pkg-m-tee', packageName: 'Male T-Shirt Package', size: 'L', price: 400, paymentStatus: 'Paid', collectionStatus: 'Collected', timestamp: new Date(Date.now() - 20000000).toISOString() },
-            { id: 'REV-1010', name: 'Nalini Ramsingh', phone: '868-622-3344', email: 'nalini@gmail.com', packageId: 'pkg-f-mono', packageName: 'Female Monokini Package', size: 'M', price: 550, paymentStatus: 'Paid', collectionStatus: 'Collected', timestamp: new Date().toISOString() }
-        ];
-
-        // Generate up to 100 automated entries for rigorous testing
-        const firstNames = ["Andell", "Keron", "Megan", "Kern", "Ria", "Sherwin", "Candice", "Javed", "Nisha", "Kwesi", "Tisha", "Kamel", "Safiya", "Zane", "Crystal", "Darius", "Shania", "Brandon", "Keisha", "Kyle"];
-        const lastNames = ["Baptiste", "Charles", "Persad", "Ramnarine", "Joseph", "Ali", "Browne", "Mohammed", "Thomas", "Pierre", "Garcia", "James", "Sankar", "King", "Boodoo", "Dindial", "Gomez", "Patel", "Richards", "Felix"];
-
-        for (let i = 11; i <= 100; i++) {
-            const fName = firstNames[(i * 3) % firstNames.length];
-            const lName = lastNames[(i * 7) % lastNames.length];
-            const pkg = packages[i % packages.length];
-            const size = pkg.sizes[i % pkg.sizes.length];
-            const paid = i % 5 !== 0 ? 'Paid' : 'Unpaid';
-            const coll = i % 3 === 0 ? 'Collected' : 'Pending';
-            
-            initial100Revellers.push({
-                id: `REV-10${i < 10 ? '0' + i : i}`,
-                name: `${fName} ${lName}`,
-                phone: `868-${Math.floor(200 + Math.random() * 799)}-${Math.floor(1000 + Math.random() * 8999)}`,
-                email: `${fName.toLowerCase()}.${lName.toLowerCase()}@example.com`,
-                packageId: pkg.id,
-                packageName: pkg.name,
-                size: size,
-                price: pkg.price,
-                paymentStatus: paid,
-                collectionStatus: coll,
-                timestamp: new Date(Date.now() - Math.random() * 86400000 * 6).toISOString()
-            });
+        // Load inventory and ensure all new 2027 package keys exist
+        let storedInventory = JSON.parse(localStorage.getItem('jj_inventory'));
+        let inventory = storedInventory ? { ...defaultInventory, ...storedInventory } : defaultInventory;
+        // Enforce 'One Size Fits All' for Female Strap Top Package
+        if (!inventory['pkg-f-strap'] || inventory['pkg-f-strap']['One Size Fits All'] === undefined) {
+            inventory['pkg-f-strap'] = { 'One Size Fits All': 275 };
         }
 
-        let revellers = JSON.parse(localStorage.getItem('jj_revellers')) || initial100Revellers;
+        // Start with an empty revellers list (0 sold stock) unless user-added data exists
+        let revellers = JSON.parse(localStorage.getItem('jj_revellers_clean')) || [];
+        revellers.forEach(r => {
+            if (r.packageId === 'pkg-f-strap') r.size = 'One Size Fits All';
+        });
 
-        let activityLog = JSON.parse(localStorage.getItem('jj_activity')) || [
-            { time: '10:15 AM', text: 'Loaded 100 test reveller registrations & system defaults' },
-            { time: '09:30 AM', text: 'Marked package as Collected for Marcus Garvey' },
-            { time: 'Yesterday', text: 'Initialized Jouvert Junkiez 2026 Inventory' }
-        ];
-
+        let activityLog = JSON.parse(localStorage.getItem('jj_activity_log')) || [];
         let selectedRevellerIds = new Set();
 
-        // --- CORE FUNCTIONS ---
-        window.onload = () => {
-            populatePackageDropdowns();
-            renderDashboard();
-            renderRevellers();
-            renderInventory();
-            renderActivityLog();
-        };
+        function logActivity(text) {
+            const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            activityLog.unshift({ text, time });
+            if (activityLog.length > 50) activityLog.pop();
+            localStorage.setItem('jj_activity_log', JSON.stringify(activityLog));
+        }
 
         function saveData() {
-            localStorage.setItem('jj_revellers', JSON.stringify(revellers));
+            localStorage.setItem('jj_revellers_clean', JSON.stringify(revellers));
             localStorage.setItem('jj_inventory', JSON.stringify(inventory));
-            localStorage.setItem('jj_activity', JSON.stringify(activityLog));
             renderDashboard();
             renderRevellers();
             renderInventory();
             renderActivityLog();
         }
 
-        function logActivity(text) {
-            const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-            activityLog.unshift({ time: timeStr, text });
-            if(activityLog.length > 20) activityLog.pop();
+        function switchTab(tabId) {
+            if (tabId !== 'scanner' && typeof stopQrScanner === 'function') {
+                stopQrScanner();
+            }
+            ['dashboard', 'revellers', 'inventory', 'scanner'].forEach(t => {
+                const sec = document.getElementById(`tab-${t}`);
+                const btn = document.getElementById(`nav-${t}`);
+                if (sec) sec.classList.add('hidden');
+                if (btn) btn.className = 'snap-start whitespace-nowrap px-4 py-2 rounded-lg text-sm font-bold transition bg-white text-jjMuted hover:text-jjText hover:bg-gray-50 border border-transparent hover:border-gray-200 flex items-center space-x-2';
+            });
+            const activeSec = document.getElementById(`tab-${tabId}`);
+            const activeBtn = document.getElementById(`nav-${tabId}`);
+            if (activeSec) activeSec.classList.remove('hidden');
+            if (activeBtn) activeBtn.className = 'snap-start whitespace-nowrap px-4 py-2 rounded-lg text-sm font-bold transition bg-jjTeal text-white shadow-sm flex items-center space-x-2';
+            
+            if (tabId === 'inventory') renderInventory();
+            if (tabId === 'revellers') renderRevellers();
+            if (tabId === 'dashboard') {
+                renderDashboard();
+                renderActivityLog();
+            }
+            window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
+        function clearAllRevellers() {
+            revellers = [];
+            selectedRevellerIds.clear();
+            logActivity('Cleared all reveller registrations');
+            saveData();
+            showToast("Cleared", "All reveller records removed. Sold stock reset to 0.");
+        }
+
+        let toastTimer;
         function showToast(title, message, isError = false) {
             const toast = document.getElementById('toast');
+            const icon = document.getElementById('toastIcon');
             document.getElementById('toastTitle').innerText = title;
             document.getElementById('toastMessage').innerText = message;
             
-            const icon = document.getElementById('toastIcon');
-            if(isError) {
+            if (isError) {
                 icon.className = 'w-8 h-8 rounded-full bg-red-500/20 text-red-400 flex items-center justify-center font-bold flex-shrink-0';
-                icon.innerHTML = '<i class="fa-solid fa-xmark"></i>';
+                icon.innerHTML = '<i class="fa-solid fa-triangle-exclamation"></i>';
             } else {
                 icon.className = 'w-8 h-8 rounded-full bg-teal-500/20 text-teal-400 flex items-center justify-center font-bold flex-shrink-0';
                 icon.innerHTML = '<i class="fa-solid fa-check"></i>';
             }
-
+            
             toast.classList.remove('translate-y-32', 'opacity-0');
-            setTimeout(() => { toast.classList.add('translate-y-32', 'opacity-0'); }, 3000);
-        }
-
-        function switchTab(tabId) {
-            ['dashboard', 'revellers', 'inventory'].forEach(t => {
-                const section = document.getElementById(`tab-${t}`);
-                const btn = document.getElementById(`nav-${t}`);
-                if (t === tabId) {
-                    section.classList.remove('hidden'); section.classList.add('block');
-                    btn.className = "snap-start whitespace-nowrap px-4 py-2 rounded-lg text-sm font-bold transition bg-jjTeal text-white shadow-sm flex items-center space-x-2";
-                } else {
-                    section.classList.add('hidden'); section.classList.remove('block');
-                    btn.className = "snap-start whitespace-nowrap px-4 py-2 rounded-lg text-sm font-bold transition bg-white text-jjMuted hover:text-jjText hover:bg-gray-50 border border-transparent hover:border-gray-200 flex items-center space-x-2";
-                }
-            });
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('translate-y-32', 'opacity-0');
+            }, 3500);
         }
 
         // --- INVENTORY CALCULATION & RENDERING ---
@@ -557,8 +595,39 @@
                 }
                 remEl.className = `inv-remaining ${colorClass}`;
             }
+
+            // Recalculate and update package-level totals
+            const pkg = packages.find(p => p.id === pkgId);
+            if (pkg) {
+                let sumStock = 0, sumSold = 0, sumLeft = 0;
+                pkg.sizes.forEach(sz => {
+                    const s = getInventoryStats(pkgId, sz);
+                    sumStock += s.totalStock;
+                    sumSold += s.sold;
+                    sumLeft += s.remaining;
+                });
+                const totStockEl = document.getElementById(`inv-tot-stock-${pkgId}`);
+                const totSoldEl = document.getElementById(`inv-tot-sold-${pkgId}`);
+                const totLeftEl = document.getElementById(`inv-tot-left-${pkgId}`);
+                if (totStockEl) totStockEl.innerText = sumStock;
+                if (totSoldEl) totSoldEl.innerText = sumSold;
+                if (totLeftEl) {
+                    totLeftEl.innerText = sumLeft;
+                    totLeftEl.className = `py-2.5 px-3 text-sm text-center font-black ${sumLeft <= 0 ? 'text-red-500' : 'text-jjTeal'}`;
+                }
+            }
+
             localStorage.setItem('jj_inventory', JSON.stringify(inventory));
             renderDashboard();
+        }
+
+        function saveInventoryManual() {
+            localStorage.setItem('jj_inventory', JSON.stringify(inventory));
+            logActivity('Updated inventory total stock counts');
+            renderActivityLog();
+            renderInventory();
+            renderDashboard();
+            showToast("Inventory Saved", "All total stock figures have been updated and saved.");
         }
 
         function renderInventory() {
@@ -567,8 +636,15 @@
 
             packages.forEach(pkg => {
                 let rowsHtml = '';
+                let sumTotalStock = 0;
+                let sumSold = 0;
+                let sumRemaining = 0;
+
                 pkg.sizes.forEach(sz => {
                     const stats = getInventoryStats(pkg.id, sz);
+                    sumTotalStock += stats.totalStock;
+                    sumSold += stats.sold;
+                    sumRemaining += stats.remaining;
                     
                     let badgeHtml = '';
                     let remClass = 'text-teal-600';
@@ -584,7 +660,7 @@
                         <tr id="inv-row-${pkg.id}-${sz}" class="border-b border-gray-100 last:border-0 hover:bg-gray-50 transition">
                             <td class="py-2.5 px-3 text-sm font-bold text-gray-700">${sz}</td>
                             <td class="py-2.5 px-3">
-                                <input type="number" min="0" value="${stats.totalStock}" onchange="updateInventoryStock('${pkg.id}', '${sz}', this.value)" class="w-16 sm:w-20 bg-white border border-gray-300 rounded-lg px-2 py-1 text-sm text-center focus:outline-none focus:border-jjTeal">
+                                <input type="number" min="0" value="${stats.totalStock}" oninput="updateInventoryStock('${pkg.id}', '${sz}', this.value)" class="w-16 sm:w-20 bg-white border border-gray-300 rounded-lg px-2 py-1 text-sm text-center focus:outline-none focus:border-jjTeal">
                             </td>
                             <td class="py-2.5 px-3 text-sm text-gray-500 text-center">${stats.sold}</td>
                             <td class="py-2.5 px-3 text-sm text-center">
@@ -610,6 +686,14 @@
                                     </tr>
                                 </thead>
                                 <tbody>${rowsHtml}</tbody>
+                                <tfoot>
+                                    <tr class="bg-white border-t-2 border-gray-200 font-black text-jjText">
+                                        <td class="py-2.5 px-3 text-xs uppercase tracking-wider">Total</td>
+                                        <td id="inv-tot-stock-${pkg.id}" class="py-2.5 px-3 text-sm text-center">${sumTotalStock}</td>
+                                        <td id="inv-tot-sold-${pkg.id}" class="py-2.5 px-3 text-sm text-gray-600 text-center">${sumSold}</td>
+                                        <td id="inv-tot-left-${pkg.id}" class="py-2.5 px-3 text-sm text-center font-black ${sumRemaining <= 0 ? 'text-red-500' : 'text-jjTeal'}">${sumRemaining}</td>
+                                    </tr>
+                                </tfoot>
                             </table>
                         </div>
                     </div>
@@ -684,10 +768,14 @@
         function populatePackageDropdowns() {
             const revPkg = document.getElementById('revPackage');
             const filterPkg = document.getElementById('filterPackage');
-            let opts = '';
-            packages.forEach(p => { opts += `<option value="${p.id}">${p.name}</option>`; });
-            if(revPkg) revPkg.innerHTML = opts;
-            if(filterPkg) filterPkg.innerHTML = `<option value="">All Packages</option>` + opts;
+            let regOpts = '';
+            let filterOpts = '';
+            packages.forEach(p => { 
+                regOpts += `<option value="${p.id}">${p.name} - $${p.price} TTD</option>`; 
+                filterOpts += `<option value="${p.id}">${p.name} ($${p.price})</option>`;
+            });
+            if(revPkg) revPkg.innerHTML = regOpts;
+            if(filterPkg) filterPkg.innerHTML = `<option value="">All Packages</option>` + filterOpts;
         }
 
         function renderRevellers() {
@@ -739,7 +827,7 @@
                         </div>
 
                         <div class="flex items-center justify-end gap-2 border-t border-gray-100 pt-3 md:pt-0 md:border-0 w-full md:w-auto">
-                            <button onclick="openInvoiceModal('${r.id}')" class="flex-1 md:flex-none p-2.5 rounded-xl bg-gray-50 hover:bg-gray-100 text-gray-700 border border-gray-200 transition text-sm flex items-center justify-center" title="Print Invoice"><i class="fa-solid fa-file-invoice-dollar"></i></button>
+                            <button onclick="openInvoiceModal('${r.id}')" class="flex-1 md:flex-none p-2.5 rounded-xl bg-teal-50 hover:bg-teal-100 text-jjTeal border border-teal-200 transition text-sm flex items-center justify-center space-x-1.5" title="View QR Code & Invoice"><i class="fa-solid fa-qrcode"></i><span class="md:hidden text-xs font-bold">QR / Invoice</span></button>
                             <button onclick="openRegisterModal('${r.id}')" class="flex-1 md:flex-none p-2.5 rounded-xl bg-gray-50 hover:bg-gray-100 text-blue-600 border border-gray-200 transition text-sm flex items-center justify-center" title="Edit"><i class="fa-solid fa-pen"></i></button>
                             <button onclick="deleteReveller('${r.id}')" class="flex-1 md:flex-none p-2.5 rounded-xl bg-gray-50 hover:bg-red-50 text-red-500 border border-gray-200 transition text-sm flex items-center justify-center" title="Delete"><i class="fa-solid fa-trash"></i></button>
                         </div>
@@ -992,13 +1080,11 @@
 
         function deleteReveller(id) {
             const r = revellers.find(i => i.id === id);
-            if(confirm(`Are you sure you want to delete ${r ? r.name : 'this reveller'}? This will return the stock to inventory.`)) {
-                if(r) logActivity(`Deleted reveller: ${r.name}`);
-                revellers = revellers.filter(i => i.id !== id);
-                selectedRevellerIds.delete(id);
-                saveData();
-                showToast("Deleted", "Registration removed and stock returned.");
-            }
+            if(r) logActivity(`Deleted reveller: ${r.name}`);
+            revellers = revellers.filter(i => i.id !== id);
+            selectedRevellerIds.delete(id);
+            saveData();
+            showToast("Deleted", "Registration removed and stock returned.");
         }
 
         // --- PRINTING & BACKUP LOGIC ---
@@ -1014,7 +1100,7 @@
             const dateObj = r.timestamp ? new Date(r.timestamp) : new Date();
             const dateStr = dateObj.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
 
-            document.getElementById('invId').innerText = `INV-26-${shortId.substring(shortId.length - 6)}`;
+            document.getElementById('invId').innerText = `INV-27-${shortId.substring(shortId.length - 6)}`;
             document.getElementById('invDate').innerText = dateStr;
             document.getElementById('invName').innerText = r.name;
             document.getElementById('invPhone').innerText = r.phone;
@@ -1025,17 +1111,21 @@
             document.getElementById('invPayment').innerText = r.paymentStatus;
             document.getElementById('invPayment').className = r.paymentStatus === 'Paid' ? 'font-bold uppercase text-green-600' : 'font-bold uppercase text-orange-500';
 
-            const modalWrapper = document.getElementById('invoiceModalWrapper');
-            const content = document.getElementById('invoiceModalContent');
-            modalWrapper.classList.remove('hidden');
-            setTimeout(() => {
-                modalWrapper.classList.remove('opacity-0');
-                content.classList.remove('scale-95');
-                content.classList.add('scale-100');
-            }, 10);
-        }
+            // Generate unique QR Code encoding the reveller's ID
+            const qrContainer = document.getElementById('invQrCode');
+            qrContainer.innerHTML = '';
+            document.getElementById('invQrLabel').innerText = r.id;
+            if (typeof QRCode !== 'undefined') {
+                new QRCode(qrContainer, {
+                    text: r.id,
+                    width: 128,
+                    height: 128,
+                    colorDark: '#111827',
+                    colorLight: '#ffffff',
+                    correctLevel: QRCode.CorrectLevel.M
+                });
+            }
 
-        function closeInvoiceModal() {
             const modalWrapper = document.getElementById('invoiceModalWrapper');
             const content = document.getElementById('invoiceModalContent');
             modalWrapper.classList.add('opacity-0');
@@ -1056,8 +1146,12 @@
             
             packages.forEach(pkg => {
                 let rowsHtml = '';
+                let sumStock = 0, sumSold = 0, sumRem = 0;
                 pkg.sizes.forEach(sz => {
                     const stats = getInventoryStats(pkg.id, sz);
+                    sumStock += stats.totalStock;
+                    sumSold += stats.sold;
+                    sumRem += stats.remaining;
                     rowsHtml += `
                         <tr class="border-b border-gray-200">
                             <td class="py-2 px-3 text-sm font-bold">${sz}</td>
@@ -1081,6 +1175,14 @@
                                 </tr>
                             </thead>
                             <tbody>${rowsHtml}</tbody>
+                            <tfoot class="bg-gray-100 border-t-2 border-gray-300 font-black">
+                                <tr>
+                                    <td class="py-2 px-3 text-xs uppercase">Total</td>
+                                    <td class="py-2 px-3 text-sm text-center">${sumStock}</td>
+                                    <td class="py-2 px-3 text-sm text-center">${sumSold}</td>
+                                    <td class="py-2 px-3 text-sm text-center">${sumRem}</td>
+                                </tr>
+                            </tfoot>
                         </table>
                     </div>
                 `;
@@ -1137,14 +1239,12 @@
                 try {
                     const data = JSON.parse(e.target.result);
                     if (data.revellers && data.inventory) {
-                        if(confirm("WARNING: This will replace all current revellers and inventory settings with the backup data. Are you sure you want to proceed?")) {
-                            revellers = data.revellers;
-                            inventory = data.inventory;
-                            if(data.activityLog) activityLog = data.activityLog;
-                            saveData();
-                            showToast("Import Successful", "Backup data restored successfully.");
-                            document.getElementById('importFileInput').value = '';
-                        }
+                        revellers = data.revellers;
+                        inventory = data.inventory;
+                        if(data.activityLog) activityLog = data.activityLog;
+                        saveData();
+                        showToast("Import Successful", "Backup data restored successfully.");
+                        document.getElementById('importFileInput').value = '';
                     } else {
                         showToast("Import Failed", "The file is not a valid Jouvert Junkiez backup format.", true);
                     }
@@ -1166,6 +1266,140 @@
             a.click();
             document.body.removeChild(a);
         }
+
+        // --- QR CODE SCANNER & CHECK-IN LOGIC ---
+        let html5QrScanner = null;
+
+        function startQrScanner() {
+            if (typeof Html5Qrcode === 'undefined') {
+                showToast("Scanner Error", "QR Scanner library failed to load. Check internet connection.", true);
+                return;
+            }
+            document.getElementById('qrReaderWrapper').classList.remove('hidden');
+            document.getElementById('btnStartScan').classList.add('hidden');
+            document.getElementById('btnStopScan').classList.remove('hidden');
+
+            html5QrScanner = new Html5Qrcode("qr-reader");
+            html5QrScanner.start(
+                { facingMode: "environment" },
+                { fps: 10, qrbox: { width: 220, height: 220 } },
+                (decodedText) => {
+                    stopQrScanner();
+                    processScannedQr(decodedText.trim());
+                },
+                () => {}
+            ).catch(err => {
+                showToast("Camera Access Denied", "Allow camera permissions or use the manual lookup box below.", true);
+                stopQrScanner();
+            });
+        }
+
+        function stopQrScanner() {
+            document.getElementById('qrReaderWrapper').classList.add('hidden');
+            document.getElementById('btnStartScan').classList.remove('hidden');
+            document.getElementById('btnStopScan').classList.add('hidden');
+            if (html5QrScanner) {
+                html5QrScanner.stop().then(() => {
+                    html5QrScanner.clear();
+                    html5QrScanner = null;
+                }).catch(() => {
+                    html5QrScanner = null;
+                });
+            }
+        }
+
+        function handleManualQrLookup(e) {
+            e.preventDefault();
+            const val = document.getElementById('manualQrInput').value.trim();
+            if (val) processScannedQr(val);
+        }
+
+        function processScannedQr(code) {
+            const resultBox = document.getElementById('scannedRevellerResult');
+            const r = revellers.find(item => item.id.toLowerCase() === code.toLowerCase() || item.name.toLowerCase() === code.toLowerCase());
+            resultBox.classList.remove('hidden');
+
+            if (!r) {
+                resultBox.innerHTML = `
+                    <div class="p-4 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-sm font-bold flex items-center space-x-3">
+                        <i class="fa-solid fa-circle-xmark text-xl"></i>
+                        <div>
+                            <div>Reveller Not Found</div>
+                            <div class="text-xs font-normal mt-0.5">No registration matches "${code}".</div>
+                        </div>
+                    </div>
+                `;
+                showToast("Not Found", "No reveller matched that QR code.", true);
+                return;
+            }
+
+            const isPaid = r.paymentStatus === 'Paid';
+            const isCollected = r.collectionStatus === 'Collected';
+
+            resultBox.innerHTML = `
+                <div class="p-5 rounded-2xl bg-gray-50 border-2 ${isCollected ? 'border-purple-300' : 'border-jjTeal'} space-y-4">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <span class="font-mono text-[11px] font-bold text-jjMuted">${r.id}</span>
+                            <h3 class="text-lg font-black text-jjText">${r.name}</h3>
+                            <p class="text-xs text-jjMuted">${r.phone}</p>
+                        </div>
+                        <span class="px-3 py-1 rounded-full text-xs font-extrabold ${isPaid ? 'bg-green-100 text-green-700' : 'bg-orange-100 text-orange-700'}">
+                            ${r.paymentStatus} ($${r.price})
+                        </span>
+                    </div>
+                    <div class="bg-white p-3.5 rounded-xl border border-gray-200 flex items-center justify-between">
+                        <div>
+                            <div class="text-[10px] font-bold uppercase text-jjMuted">Assigned Package</div>
+                            <div class="font-bold text-sm text-jjText">${r.packageName}</div>
+                        </div>
+                        <div class="px-3 py-1.5 bg-teal-50 text-jjTeal font-black text-sm rounded-lg border border-teal-200">
+                            ${r.size}
+                        </div>
+                    </div>
+                    <div class="flex flex-col sm:flex-row gap-2 pt-1">
+                        ${!isPaid ? `
+                            <button onclick="qrMarkPaid('${r.id}')" class="flex-1 bg-green-600 hover:bg-green-700 text-white py-3 rounded-xl text-sm font-bold shadow-sm transition">
+                                <i class="fa-solid fa-dollar-sign mr-1"></i> Mark Paid First
+                            </button>
+                        ` : ''}
+                        <button onclick="qrConfirmCollect('${r.id}')" ${isCollected ? 'disabled' : ''} class="flex-1 ${isCollected ? 'bg-purple-100 text-purple-700 cursor-default' : 'bg-jjTeal hover:bg-jjTealHover text-white shadow-md'} py-3 rounded-xl text-sm font-bold transition">
+                            <i class="fa-solid ${isCollected ? 'fa-circle-check' : 'fa-box-open'} mr-1.5"></i>
+                            ${isCollected ? 'Already Collected' : 'Confirm Package Collected'}
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        function qrMarkPaid(id) {
+            const r = revellers.find(item => item.id === id);
+            if (!r) return;
+            r.paymentStatus = 'Paid';
+            logActivity(`Marked ${r.name} as Paid via QR Check-In`);
+            saveData();
+            processScannedQr(id);
+            showToast("Payment Recorded", `${r.name} is now marked as Paid.`);
+        }
+
+        function qrConfirmCollect(id) {
+            const r = revellers.find(item => item.id === id);
+            if (!r) return;
+            r.collectionStatus = 'Collected';
+            logActivity(`Checked in & collected package for ${r.name} via QR`);
+            saveData();
+            processScannedQr(id);
+            showToast("Package Collected!", `${r.name}'s ${r.packageName} (${r.size}) checked out.`);
+        }
+
+        // --- INITIALIZATION ---
+        window.onload = function() {
+            populatePackageDropdowns();
+            renderDashboard();
+            renderRevellers();
+            renderInventory();
+            renderActivityLog();
+        };
     </script>
 </body>
 </html>
